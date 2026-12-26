@@ -129,6 +129,8 @@ On an Android TV or Google TV, type code **8986606** into the Downloader app. Or
 
 ### On a computer (preview)
 
+**Very early Linux preview.** You can [build the x86-64 Flatpak and set up Steam Input](desktop/flatpak/README.md) to try Prism in Gaming Mode with a controller.
+
 Download **Prism-Setup-1.9.1-preview.msi** from the [latest release](../../releases/latest) and run it. The preview isn't signed yet, so Windows may warn you: choose More info, then Run anyway. Then sign it in from your phone with Prism Connect.
 
 <details>

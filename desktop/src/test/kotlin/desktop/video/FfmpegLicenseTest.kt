@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * The FFmpeg Prism ships is the LGPL build (GPL-3.0-compatible), never one with GPL-only or non-free parts (no x264,
- * x265, FDK-AAC), and only its Windows x64 natives are on the classpath.
+ * x265, FDK-AAC), and only the host x64 natives are on the classpath.
  */
 class FfmpegLicenseTest {
     @Test
@@ -20,12 +20,15 @@ class FfmpegLicenseTest {
     }
 
     @Test
-    fun onlyWindowsNatives() {
+    fun onlyHostNatives() {
         val jars = System.getProperty("java.class.path").split(java.io.File.pathSeparator).map { java.io.File(it).name }
         val natives = jars.filter { it.startsWith("ffmpeg-") || it.startsWith("javacpp-") }
-        assertTrue(natives.toString(), natives.any { it.endsWith("-windows-x86_64.jar") })
+        val platform = org.bytedeco.javacpp.Loader.getPlatform()
+        for (lib in listOf("ffmpeg", "javacpp")) {
+            assertTrue(natives.toString(), natives.any { it.startsWith("$lib-") && it.endsWith("-$platform.jar") })
+        }
         assertFalse("no GPL build: $natives", natives.any { it.contains("-gpl") })
-        for (other in listOf("linux", "macosx", "android", "ios", "windows-x86.jar")) assertFalse("$other: $natives", natives.any { it.contains(other) })
+        for (other in listOf("linux", "macosx", "android", "ios", "windows", "windows-x86.jar").filterNot { platform.startsWith(it) }) assertFalse("$other: $natives", natives.any { it.contains(other) })
     }
 
     @Test

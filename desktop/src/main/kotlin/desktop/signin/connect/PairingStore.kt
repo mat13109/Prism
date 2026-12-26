@@ -3,10 +3,9 @@ package desktop.signin.connect
 import com.prism.music.sync.control.SyncAccount
 import com.prism.music.sync.control.SyncPairings
 import com.prism.music.sync.control.SyncPeer
-import desktop.signin.Dpapi
+import desktop.signin.desktopProtector
 import desktop.signin.Protector
 import desktop.signin.SealedFile
-import desktop.signin.SignInPaths
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,12 +16,12 @@ import java.util.UUID
 
 /**
  * This computer's side of Prism Connect pairings: its own device id and, per paired phone, the pairing's key (as the
- * phone keeps them in its "connect_handoff" prefs). Kept sealed for this Windows user ([Protector], DPAPI) in
+ * phone keeps them in its "connect_handoff" prefs). Kept sealed for this user in
  * `connect-pairings.bin`; a file that doesn't open starts afresh (a new id, so phones simply pair again).
  */
 class PairingStore(
-    dataDir: File = SignInPaths.dataDir(),
-    protector: Protector = Dpapi("connect-pairings"),
+    dataDir: File = desktop.data.DesktopPaths.dataDir,
+    protector: Protector = desktopProtector("connect-pairings"),
 ) {
     /**
      * [sync]: a sync pairing too (plan-sync.md section Q): set after the phone's sign-in, or a pairing from Settings →

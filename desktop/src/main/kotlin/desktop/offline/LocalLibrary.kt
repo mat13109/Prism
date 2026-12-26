@@ -418,7 +418,10 @@ class LocalLibrary(
         }
 
         fun idOf(path: String): String {
-            val d = MessageDigest.getInstance("SHA-1").digest(File(path).absoluteFile.path.lowercase().toByteArray())
+            val absolute = File(path).absoluteFile.path
+            // Keep existing Windows IDs, but allow Tune.mp3 and tune.mp3 to coexist on Linux.
+            val key = if (File.separatorChar == '\\') absolute.lowercase() else absolute
+            val d = MessageDigest.getInstance("SHA-1").digest(key.toByteArray())
             return Song.LOCAL_PREFIX + d.take(10).joinToString("") { "%02x".format(it) }
         }
     }

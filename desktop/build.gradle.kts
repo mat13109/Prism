@@ -15,8 +15,12 @@ plugins {
 
 kotlin { jvmToolchain(17) }
 
-/** desktop/picture: the trimmed copy of FFmpeg's Windows natives the app ships (ffmpegNatives). */
-val FFMPEG_NATIVES_SHIPPED = "ffmpeg-8.1.2-1.5.14-windows-x86_64-prism.jar"
+// Compose packages for the build host. Keep all the player and stream libraries on that same platform.
+val linuxHost = System.getProperty("os.name") == "Linux"
+val nativePlatform = if (linuxHost) "linux-x86_64" else "windows-x86_64"
+val ortPlatform = if (linuxHost) "linux-x64" else "win-x64"
+val ffmpegVersion = "8.1.2-1.5.14"
+val FFMPEG_NATIVES_SHIPPED = "ffmpeg-$ffmpegVersion-$nativePlatform-prism.jar"
 
 // The desktop's exported schema (desktop/schemas), checked against the phone's app/schemas by DatabaseSchemaTest.
 room { schemaDirectory("$projectDir/schemas") }
@@ -442,7 +446,7 @@ dependencies {
     graalSpike("org.graalvm.polyglot:polyglot:23.1.2")
     graalSpike("org.graalvm.polyglot:js-community:23.1.2")
     implementation("com.caoccao.javet:javet:6.0.4")
-    implementation("com.caoccao.javet:javet-v8-windows-x86_64:6.0.4")
+    implementation("com.caoccao.javet:javet-v8-$nativePlatform:6.0.4")
     // The player's decoders, pure Java (plan D3): Opus (BSD-3) and AAC (Apache-2.0; not FDK-AAC).
     implementation("io.github.jaredmdobson:concentus:1.0.2")
     implementation("com.tianscar.javasound:jaad:0.9.4")
@@ -457,13 +461,13 @@ dependencies {
     // RSS episodes' MP3 sound: JLayer, a pure-Java MP3 decoder; LGPL-2.1.
     implementation("javazoom:jlayer:1.0.1")
     // desktop/picture: music videos, Canvas and live stations (F2, B28-B30, B43). FFmpeg through bytedeco's JavaCPP
-    // presets (Apache-2.0), the LGPL build of FFmpeg (LGPL-3.0-or-later; never the "-gpl" one), Windows x64 natives
-    // only. The app ships them trimmed (ffmpegNatives, below); the tests take the whole jar (its ffmpeg.exe makes clips).
+    // presets (Apache-2.0), the LGPL build of FFmpeg (LGPL-3.0-or-later; never the "-gpl" one), host x64 natives
+    // only. The app ships them trimmed (ffmpegNatives, below); the tests take the whole jar (its ffmpeg makes clips).
     implementation("org.bytedeco:javacpp:1.5.14")
-    implementation("org.bytedeco:javacpp:1.5.14:windows-x86_64")
-    implementation("org.bytedeco:ffmpeg:8.1.2-1.5.14")
+    implementation("org.bytedeco:javacpp:1.5.14:$nativePlatform")
+    implementation("org.bytedeco:ffmpeg:$ffmpegVersion")
     runtimeOnly(files(layout.buildDirectory.file("ffmpeg-natives/$FFMPEG_NATIVES_SHIPPED")).builtBy("ffmpegNatives"))
-    testRuntimeOnly("org.bytedeco:ffmpeg:8.1.2-1.5.14:windows-x86_64")
+    testRuntimeOnly("org.bytedeco:ffmpeg:$ffmpegVersion:$nativePlatform")
     // desktop/offline (B25-B27): Ogg Vorbis files (JOrbis, LGPL-2.0-or-later) and your files' tags (JAudiotagger, LGPL-2.1).
     implementation("org.jcraft:jorbis:0.0.17")
     implementation("net.jthink:jaudiotagger:3.0.1")
@@ -502,7 +506,13 @@ compose.desktop {
         mainClass = "desktop.app.MainKt"
         jvmArgs += HEAP_OPTIONS + START_ARCHIVE
         nativeDistributions {
-            targetFormats(TargetFormat.Msi, TargetFormat.Exe)
+            if (linuxHost) {
+                // Flatpak wraps the self-contained createDistributable image.
+                targetFormats(TargetFormat.Deb)
+                linux { iconFile.set(file("icons/prism.png")) }
+            } else {
+                targetFormats(TargetFormat.Msi, TargetFormat.Exe)
+            }
             packageName = "Prism"
             packageVersion = msiVersionOf(prismVersion)
             vendor = "Yigder"
@@ -702,16 +712,16 @@ val genIconPacks by tasks.registering {
 }
 sourceSets.main { kotlin.srcDir(genIconPacks) }
 
-// desktop/picture: FFmpeg's Windows natives as shipped, without what Prism never loads: the filters and devices
-// (avfilter, avdevice and their JNI parts) and the command-line programs (ffmpeg.exe, ffprobe.exe), about 11 MB.
+// FFmpeg as shipped, without the filters, devices, their JNI bridges or the command-line programs.
 val ffmpegNativesFull by configurations.creating { isTransitive = false }
-dependencies { ffmpegNativesFull("org.bytedeco:ffmpeg:8.1.2-1.5.14:windows-x86_64") }
+dependencies { ffmpegNativesFull("org.bytedeco:ffmpeg:$ffmpegVersion:$nativePlatform") }
 val ffmpegNatives by tasks.registering(Jar::class) {
     archiveFileName.set(FFMPEG_NATIVES_SHIPPED)
     destinationDirectory.set(layout.buildDirectory.dir("ffmpeg-natives"))
     from({ ffmpegNativesFull.map { zipTree(it) } })
     exclude(
         "**/avfilter-*", "**/avdevice-*", "**/jniavfilter*", "**/jniavdevice*", "**/ffmpeg.exe", "**/ffprobe.exe",
+        "**/libavfilter.so*", "**/libavdevice.so*", "**/libjniavfilter.so*", "**/libjniavdevice.so*", "**/linux-x86_64/ffmpeg", "**/linux-x86_64/ffprobe",
         "META-INF/native-image/*/jniavfilter/**", "META-INF/native-image/*/jniavdevice/**",
     )
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -723,7 +733,7 @@ val shippedFfmpegTest by tasks.registering(Test::class) {
     description = "FFmpeg from the shipped (trimmed) natives only"
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().output + sourceSets.main.get().runtimeClasspath +
-        configurations.testRuntimeClasspath.get().filter { !it.name.startsWith("ffmpeg-8.1.2-1.5.14-windows") }
+        configurations.testRuntimeClasspath.get().filter { it.name != "ffmpeg-$ffmpegVersion-$nativePlatform.jar" }
     useJUnit()
     filter { includeTestsMatching("desktop.video.ShippedFfmpegCheck") }
     systemProperty("prism.data", layout.buildDirectory.dir("test-data").get().asFile.absolutePath)
@@ -774,16 +784,16 @@ val licenseModules by tasks.registering {
 }
 sourceSets.test { resources.srcDir(licenseModules) }
 
-// desktop/sing (B44): ONNX Runtime for Java (Microsoft, MIT), which Sing runs Spleeter on, with only its Windows x64
-// libraries: the published jar carries every system's (51 MB); this copy of it drops the others (Linux, Mac). The same
+// desktop/sing (B44): ONNX Runtime for Java (Microsoft, MIT), which Sing runs Spleeter on, with only the host x64
+// libraries: the published jar carries every system's (51 MB); this copy of it drops the others. The same
 // version as the phone's. Loaded only when Sing first separates a song.
 val ortFull by configurations.creating { isTransitive = false }
 dependencies { ortFull("com.microsoft.onnxruntime:onnxruntime:1.31.0") }
 // desktop/sing: the jar as Maven Central has it (its SHA-1 there, b7a30ddd…, matched on 13 Dec 2026), checked before
-// it's repacked with only its Windows x64 libraries and without any signature files (a repacked jar isn't signed).
+// it's repacked with only the host x64 libraries and without any signature files (a repacked jar isn't signed).
 val ortSha256 = "d3f903af31fe8f01300adb6b2b67297aa5bee7895909afc32e76ef29a3921149"
-val ortWindowsJar by tasks.registering(Jar::class) {
-    archiveFileName.set("onnxruntime-1.31.0-win-x64.jar")
+val ortNativeJar by tasks.registering(Jar::class) {
+    archiveFileName.set("onnxruntime-1.31.0-$ortPlatform.jar")
     destinationDirectory.set(layout.buildDirectory.dir("onnxruntime"))
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     inputs.property("ortSha256", ortSha256)
@@ -792,8 +802,8 @@ val ortWindowsJar by tasks.registering(Jar::class) {
         check(sha == ortSha256) { "onnxruntime-1.31.0.jar isn't the one checked (SHA-256 $sha)" }
     }
     from({ zipTree(ortFull.singleFile) }) {
-        exclude { it.path.startsWith("ai/onnxruntime/native/") && !it.path.startsWith("ai/onnxruntime/native/win-x64") }
+        exclude { it.path.startsWith("ai/onnxruntime/native/") && !it.path.startsWith("ai/onnxruntime/native/$ortPlatform") }
         exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/*.EC")
     }
 }
-dependencies { implementation(files(ortWindowsJar)) }
+dependencies { implementation(files(ortNativeJar)) }

@@ -13,7 +13,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -36,7 +35,6 @@ class SyncPairingTest {
     private lateinit var c: SignInController
 
     @Before fun setUp() {
-        assumeTrue("DPAPI is Windows only", System.getProperty("os.name").startsWith("Windows"))
         dir = tmp.newFolder("data")
         store = SignInStore(TestSettings.fresh(), dir)
         pairings = PairingStore(dir)

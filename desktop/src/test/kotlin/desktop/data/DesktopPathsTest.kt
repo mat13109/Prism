@@ -10,7 +10,7 @@ class DesktopPathsTest {
     @Test
     fun theDataFolderIsLocalAppDataPrism() {
         assertEquals(File("C:\\Users\\someone\\AppData\\Local", "Prism"),
-            DesktopPaths.resolve(property = null, localAppData = "C:\\Users\\someone\\AppData\\Local", home = "C:\\Users\\someone"))
+            DesktopPaths.resolve(linux = false, property = null, localAppData = "C:\\Users\\someone\\AppData\\Local", home = "C:\\Users\\someone"))
     }
 
     @Test
@@ -20,7 +20,17 @@ class DesktopPathsTest {
 
     @Test
     fun withoutLocalAppDataItStaysInTheHomeFolder() {
-        assertEquals(File("/home/someone", ".prism"), DesktopPaths.resolve(property = null, localAppData = null, home = "/home/someone"))
+        assertEquals(File("/home/someone", ".prism"), DesktopPaths.resolve(linux = false, property = null, localAppData = null, home = "/home/someone"))
+    }
+
+    @Test
+    fun linuxFollowsTheSandboxDataHome() {
+        fun dir(xdg: String?, property: String? = null) =
+            DesktopPaths.resolve(property, "unused", "/home/deck", linux = true, xdgDataHome = xdg)
+        assertEquals(File("/sandbox/data/prism"), dir("/sandbox/data"))
+        assertEquals(File("/home/deck/.local/share/prism"), dir(null))
+        assertEquals(dir(null), dir("relative"))
+        assertEquals(File("/override"), dir("/sandbox/data", "/override"))
     }
 
     /** The test task points prism.data into the build folder: no test writes to the real one. */
@@ -43,7 +53,7 @@ class DesktopPathsTest {
         val local = File("C:/Users/someone/AppData/Local")
         val named = Regex("""installationPath = "([^"]+)"""").find(build)?.groupValues?.get(1)
         val install = File(local, named ?: Regex("""packageName = "([^"]+)"""").find(build)!!.groupValues[1])
-        val data = DesktopPaths.resolve(property = null, localAppData = local.path, home = "C:/Users/someone")
+        val data = DesktopPaths.resolve(linux = false, property = null, localAppData = local.path, home = "C:/Users/someone")
         assertFalse("$install is removed on uninstall and holds $data", data.startsWith(install))
         assertFalse("$data holds the program in $install", install.startsWith(data))
     }

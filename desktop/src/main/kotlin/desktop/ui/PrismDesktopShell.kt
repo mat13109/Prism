@@ -1,7 +1,6 @@
 package desktop.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,6 +55,8 @@ import desktop.ui.chrome.DesktopSidebar
 import desktop.ui.chrome.joinedPageCorner
 import desktop.ui.chrome.DesktopTitleBar
 import desktop.ui.components.AddToPlaylistDialog
+import desktop.ui.components.navigationFocus
+import desktop.ui.components.navigationViewport
 import desktop.ui.components.DeletePlaylistDialog
 import desktop.ui.components.PlaylistNameDialog
 import desktop.ui.components.SongActions
@@ -77,6 +78,7 @@ import desktop.ui.screens.AlbumScreen
 import desktop.ui.screens.ArtistScreen
 import desktop.ui.screens.ExploreScreen
 import desktop.ui.screens.FullPlayerView
+import desktop.ui.screens.PlayerPageMemory
 import desktop.ui.shared.DesktopScreenBackdrop
 import desktop.ui.shared.SharedDrawing
 import desktop.ui.shared.backdropScreenOf
@@ -202,6 +204,7 @@ fun PrismDesktopShell(
 
     var searchQuery by remember { mutableStateOf("") }
     var isSearchFocused by remember { mutableStateOf(false) }
+    var pendingSearchFocus by remember { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
 
     var fullPlayerOpen by remember { mutableStateOf(initialFullPlayerOpen) }
@@ -213,6 +216,7 @@ fun PrismDesktopShell(
     val liveNow by rememberUpdatedState(live)
     /** Opens the full player of what the player bar shows ([theirs]: the phone's). */
     fun openFullPlayer(tab: FullPlayerTab, theirs: Boolean = liveNow?.bar == true) {
+        pendingSearchFocus = isSearchFocused
         fullPlayerTab = tab
         fullPlayerTheirs = theirs
         fullPlayerOpen = true
@@ -462,15 +466,27 @@ fun PrismDesktopShell(
         if (fullPlayerRequests > 0) openFullPlayer(FullPlayerTab.UP_NEXT)
     }
 
+    val playerShown = (fullPlayerOpen || playerShownOpen) && !(fullPlayerTheirs && live?.away == null)
+    // The sidebar is absent until the player's exit animation finishes. Wait for the text field
+    // to return so Y followed by the Steam keyboard works from Now Playing too.
+    LaunchedEffect(pendingSearchFocus, playerShown, ambientOpen) {
+        if (pendingSearchFocus && !playerShown && !ambientOpen) {
+            pendingSearchFocus = false
+            // In rail mode the field lives in a popup which requests focus when it opens.
+            if (navigator.current is Route.Search) runCatching { searchFocusRequester.requestFocus() }
+        }
+    }
+
     fun focusSearch() {
+        ambientOpen = false
         fullPlayerOpen = false
         if (navigator.current !is Route.Search) {
             navigator.navigate(Route.Search(searchQuery))
         }
-        runCatching { searchFocusRequester.requestFocus() }
+        pendingSearchFocus = true
     }
 
-    val shortcutActions = remember(player, navigator, onToggleMiniPlayer) {
+    val shortcutActions = remember(player, navigator, onToggleMiniPlayer, shellSettings.behavior.playerRemembersPage) {
         // This computer's player, unless it has nothing at all to play and the bar shows the phone's (LiveScreens.takesKeys).
         fun theirs() = liveNow?.takeIf { it.takesKeys }?.away
         ShortcutActions(
@@ -480,7 +496,12 @@ fun PrismDesktopShell(
             onVolumeDelta = { delta ->
                 theirs()?.let { it.setVolume(it.volume + delta) } ?: player.setVolume((player.state.value.volume + delta).coerceIn(0f, 1f))
             },
-            onToggleLyrics = { if (fullPlayerOpen) fullPlayerOpen = false else openFullPlayer(FullPlayerTab.UP_NEXT) },
+            onToggleLyrics = {
+                if (ambientOpen || !fullPlayerOpen) {
+                    ambientOpen = false
+                    openFullPlayer(PlayerPageMemory.tabFor(shellSettings))
+                } else fullPlayerOpen = false
+            },
             onToggleMiniPlayer = onToggleMiniPlayer,
             onFocusSearch = ::focusSearch,
             onBack = {
@@ -490,6 +511,7 @@ fun PrismDesktopShell(
                 if (!fullPlayerOpen) navigator.forward()
             },
             onOpenSettings = {
+                ambientOpen = false
                 fullPlayerOpen = false
                 if (navigator.current !is Route.Settings) navigator.navigate(Route.Settings())
             },
@@ -500,14 +522,16 @@ fun PrismDesktopShell(
                     // Only while the video is really there to leave (the phone's player and a song without one draw none).
                     fullPlayerOpen && !fullPlayerTheirs && musicVideos?.video?.value != null && leaveFullVideo() -> true
                     fullPlayerOpen -> { fullPlayerOpen = false; true }
-                    else -> false
+                    else -> navigator.back()
                 }
             },
             onToggleAmbient = { ambientOpen = !ambientOpen },
             onSeekBy = { delta ->
                 theirs()?.let { if (it.lengthKnown) it.seekBy(delta) } ?: run {
-                    val length = player.state.value.durationMs
-                    if (length > 0) player.seekTo((player.positionNow() + delta).coerceIn(0L, length))
+                    val state = player.state.value
+                    if (state.current?.isLive == false && state.durationMs > 0) {
+                        player.seekTo((player.positionNow() + delta).coerceIn(0L, state.durationMs))
+                    }
                 }
             },
             onToggleMute = { theirs()?.toggleMute() ?: toggleMute() },
@@ -548,7 +572,7 @@ fun PrismDesktopShell(
             }
             // Never a stop of its own for Tab: it can't take the focus from something inside.
             .focusProperties { canFocus = !focusOnAPart }
-            .focusable(),
+            .navigationFocus(),
     ) {
         if (ambientOpen) {
             WithPlayhead(ticking) { now -> desktop.ui.player.AmbientScreen(
@@ -601,7 +625,6 @@ fun PrismDesktopShell(
         // The page's background (Screen backgrounds) behind the sidebar, the page and the player bar, as the phone's reaches
         // under its rail and bars; they frost it (DesktopScreenBackdrop). The full player draws its own, so none behind it.
         val theirs = live?.away
-        val playerShown = (fullPlayerOpen || playerLeaving) && !(fullPlayerTheirs && theirs == null)
         val theirView = theirs?.let {
             AwayView(it, live.moving) {
                 // Their player open as the music comes over: this computer's own takes its place.
@@ -694,7 +717,7 @@ fun PrismDesktopShell(
                     forceRail = desktop.ui.chrome.sidebarForcedRail(windowWidthDp),
                 )
 
-                Box(Modifier.weight(1f).fillMaxHeight().joinedPageCorner()) {
+                Box(Modifier.weight(1f).fillMaxHeight().joinedPageCorner().navigationViewport()) {
                     when (val route = navigator.current) {
                         Route.Home -> HomeScreen(
                             musicSource = musicSource,
@@ -999,7 +1022,7 @@ fun PrismDesktopShell(
                     openFullPlayer(FullPlayerTab.UP_NEXT)
                 },
                 // Player → Reopen on the last page: the side panel's last tab, else Up next.
-                onOpenFullPlayer = { openFullPlayer(desktop.ui.screens.PlayerPageMemory.tabFor(shellSettings)) },
+                onOpenFullPlayer = { openFullPlayer(PlayerPageMemory.tabFor(shellSettings)) },
                 modifier = Modifier.desktopTourAnchor(desktop.ui.tour.DesktopTourAnchor.PLAYER_BAR),
                 sleep = sleepActions.takeIf { bar == null },
                 away = inBar,

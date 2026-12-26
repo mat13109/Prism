@@ -9,7 +9,6 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -25,7 +24,6 @@ class BackupSignInTest {
     private lateinit var controller: SignInController
 
     @Before fun setUp() {
-        assumeTrue("DPAPI is Windows only", System.getProperty("os.name").startsWith("Windows"))
         val dir = tmp.newFolder("data")
         settings = TestSettings.fresh()
         controller = SignInController(SignInStore(settings, dir), PairingStore(dir), name = "Prism on TEST-PC")

@@ -3,9 +3,8 @@ package desktop.data
 import java.io.File
 
 /**
- * Where Prism Desktop keeps its data: `%LOCALAPPDATA%\Prism` on Windows (not Roaming: a play history and caches don't
- * belong on a roaming profile). The system property `prism.data` overrides it, and the test task always sets it, so a
- * test never writes to the real folder.
+ * Prism Desktop keeps its library under XDG_DATA_HOME on Linux and %LOCALAPPDATA% on Windows.
+ * The test task sets `prism.data` to isolate both the library and the account key.
  */
 object DesktopPaths {
     const val DATA_PROPERTY = "prism.data"
@@ -22,17 +21,25 @@ object DesktopPaths {
     /** Scratch space (a backup being read), emptied by whoever made it. */
     val workDir: File get() = File(dataDir, "work").apply { mkdirs() }
 
-    /**
-     * The folder for [property] (`-Dprism.data`), else [localAppData] (`%LOCALAPPDATA%`), else a folder in [home] (a
-     * system without it; the desktop is Windows-only for now).
-     */
+    /** Flatpak supplies private XDG directories. A relative XDG value is invalid. */
     internal fun resolve(
         property: String? = System.getProperty(DATA_PROPERTY),
         localAppData: String? = System.getenv("LOCALAPPDATA"),
         home: String = System.getProperty("user.home", "."),
+        linux: Boolean = System.getProperty("os.name") == "Linux",
+        xdgDataHome: String? = System.getenv("XDG_DATA_HOME"),
     ): File = when {
         !property.isNullOrBlank() -> File(property)
+        linux -> xdgDir(xdgDataHome, File(home, ".local/share"))
         !localAppData.isNullOrBlank() -> File(localAppData, "Prism")
         else -> File(home, ".prism")
     }
+
+    /** Separate from the library and its backups. Tests and isolated runs keep everything under prism.data. */
+    internal val linuxConfigDir: File get() =
+        System.getProperty(DATA_PROPERTY)?.takeIf { it.isNotBlank() }?.let { File(it, "config") }
+            ?: xdgDir(System.getenv("XDG_CONFIG_HOME"), File(System.getProperty("user.home"), ".config"))
+
+    private fun xdgDir(value: String?, fallback: File) =
+        File(value?.let(::File)?.takeIf { it.isAbsolute } ?: fallback, "prism")
 }

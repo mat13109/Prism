@@ -118,6 +118,7 @@ class SettingsActions(
     val openWhatsNew: (() -> Unit)? = null,
     /** About's "Check for updates" (desktop.app.DesktopUpdates.checkNow): the newer version, null when current, or it throws. */
     val checkUpdates: (suspend () -> String?)? = null,
+    val trayAvailable: Boolean = true,
 )
 
 /** The group a search result opened its page at: it scrolls into view and is ringed for a moment. */

@@ -217,6 +217,18 @@ class PlayerSettingsTest {
         }
     }
 
+    @Test fun localFilesAreMeasuredWithoutSendingTheirIdsToYouTube() {
+        prefs = PlayerPrefs(normalize = true)
+        val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val store = LoudnessStore(null)
+        val local = song(Song.LOCAL_PREFIX + "file", 3)
+        val p = player(mapOf(local.id to tone("local", 3.0)), store, youtube = { asked += it.id; null })
+        p.playQueue(listOf(local))
+        playedThrough(p)
+        await("measured") { store.measured(local.id) != null }
+        assertTrue(asked.isEmpty())
+    }
+
     @Test fun youtubesFigureTurnsALoudSongDown() {
         prefs = PlayerPrefs(normalize = true)
         val asked = java.util.concurrent.CopyOnWriteArrayList<String>()

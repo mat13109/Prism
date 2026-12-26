@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -165,13 +166,13 @@ internal fun applyFirstRunDefaults(settings: SettingsRepository) {
 /** What closing the main window does: quit the app, or keep playing in the tray. */
 internal enum class WindowCloseAction { QUIT, HIDE_TO_TRAY }
 
-/**
- * Decides what closing the main window does from the real `stop_on_swipe_away` setting (`AppSettings.stopOnSwipeAway`).
- * On the desktop, close-to-tray is off by default (`stopOnSwipeAway == false` -> [WindowCloseAction.QUIT]); turning on
- * "Keep playing in the tray" sets it to `true` -> [WindowCloseAction.HIDE_TO_TRAY].
- */
-internal fun windowCloseAction(keepPlayingInTray: Boolean): WindowCloseAction =
-    if (keepPlayingInTray) WindowCloseAction.HIDE_TO_TRAY else WindowCloseAction.QUIT
+internal fun windowCloseAction(keepPlayingInTray: Boolean, trayAvailable: Boolean = true): WindowCloseAction =
+    if (keepPlayingInTray && trayAvailable) WindowCloseAction.HIDE_TO_TRAY else WindowCloseAction.QUIT
+
+internal fun launchFullscreen(args: Array<String>, env: Map<String, String> = System.getenv()): Boolean =
+    "--fullscreen" in args || !env["GAMESCOPE_WAYLAND_DISPLAY"].isNullOrBlank() ||
+        !env["STEAM_GAME_DISPLAY_0"].isNullOrBlank() ||
+        env["XDG_CURRENT_DESKTOP"]?.split(':')?.any { it.equals("gamescope", ignoreCase = true) } == true
 
 fun main(args: Array<String>) {
     // Before any window: RivaTuner's frame counter in Prism's process made its memory grow without end (OverlayHooks).
@@ -188,7 +189,8 @@ fun main(args: Array<String>) {
     var bringToFront: (() -> Unit)? = null
     // desktop/finish-m9 (B49): launch arguments and single-instance handoff arguments.
     val incomingArgs = LaunchInbox()
-    val initialArgs = args.toList()
+    val fullscreen = launchFullscreen(args)
+    val initialArgs = args.filterNot { it == "--fullscreen" }
 
     val instance = SingleInstance.acquire(
         dataDir = dataDir,
@@ -227,6 +229,7 @@ fun main(args: Array<String>) {
     } ?: (restored as? desktop.data.backup.PendingRestore.Result.Failed)?.let { desktop.ui.settings.pages.BackupWords.RESTORE_UNDONE }
     // Quitting in order (desktop.app.AppShutdown): player, history, database, then the lock.
     val shutdown = AppShutdown(database, primaryHandle).apply { runAtJvmExit() }
+    val gamepad = desktop.os.LinuxGamepad.open()
 
     // Asked for first thing in main; done before there can be a window.
     hooksOut.get()
@@ -240,7 +243,7 @@ fun main(args: Array<String>) {
             val ytm = remember { YouTubeMusic(inner, songsEverywhere = { settingsRepo.current.let { it.radioSongsOnly && it.songsEverywhere } }) }
             val moodsCache = remember(dataDir) { MoodsCache(dataDir) }
             val musicSource = remember(ytm, moodsCache) { YouTubeMusicSource(ytm, moodsCache) }
-            // The kept sign-in (sealed for this Windows user) goes into the settings before anything asks YouTube.
+            // The kept sign-in (sealed for this user) goes into the settings before anything asks YouTube.
             val signIn = remember { createSignIn(settingsRepo, inner, ytm, (restored as? desktop.data.backup.PendingRestore.Result.Done)?.accounts).also { c -> shutdown.signIn.set(AutoCloseable { c.close() }) } }
             // Home and Library follow the account: a sign-in or sign-out drops the feed kept for this session.
             val signedInAccount by signIn.account.collectAsState()
@@ -547,7 +550,7 @@ fun main(args: Array<String>) {
                     val store = com.prism.music.data.spotify.SpotifyStore(
                         auth = desktop.services.SealedPrefs(
                             File(File(dataDir, "accounts"), "${com.prism.music.data.spotify.SpotifyStore.AUTH_PREFS}.bin"),
-                            desktop.signin.Dpapi(com.prism.music.data.spotify.SpotifyStore.AUTH_PREFS),
+                            desktop.signin.desktopProtector(com.prism.music.data.spotify.SpotifyStore.AUTH_PREFS),
                         ),
                         prefs = android.content.FilePrefs(File(File(dataDir, "prefs"), "${com.prism.music.data.spotify.SpotifyStore.PREFS}.json")),
                         box = desktop.spotify.DesktopSpotify.PlainBox,
@@ -563,9 +566,9 @@ fun main(args: Array<String>) {
                         openBrowser = desktop.services.DesktopServices::browse,
                         startMatching = { imports?.startMatching() },
                         // desktop/spotify-web (B7): "Sign in to Spotify" through Edge or Chrome, its cookies sealed (DPAPI).
-                        web = desktop.spotify.SpotifyWebSession(
+                        web = if (!WindowsMedia.isWindows) null else desktop.spotify.SpotifyWebSession(
                             desktop.spotify.SpotifyCookieJar(
-                                File(File(dataDir, "accounts"), desktop.spotify.SpotifyCookieJar.FILE), desktop.signin.Dpapi("spotify_web"),
+                                File(File(dataDir, "accounts"), desktop.spotify.SpotifyCookieJar.FILE), desktop.signin.desktopProtector("spotify_web"),
                             ),
                             // Profiles a crash left are deleted before its first start (EdgeBrowser.open), never while one is open.
                             desktop.web.EdgeBrowser(File(dataDir, "web")),
@@ -620,7 +623,7 @@ fun main(args: Array<String>) {
             }
             // GitHub's latest release, checked at start and once a day (never in checks: -Dprism.updates=false).
             val updates = remember {
-                if (System.getProperty("prism.updates") == "false") null
+                if (!WindowsMedia.isWindows || System.getProperty("prism.updates") == "false") null
                 else DesktopUpdates(DesktopUpdates.GitHub(net.http), appScope).also { it.start() }
             }
 
@@ -675,6 +678,7 @@ fun main(args: Array<String>) {
             // 1200 × 760 dp, or the work area of the screen it opens on if that is smaller.
             val opening = remember { openingSize(mainScreen(screens())) }
             val windowState = rememberWindowState(
+                placement = if (fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating,
                 size = DpSize(opening.width.dp, opening.height.dp),
                 position = WindowPosition(Alignment.Center),
             )
@@ -723,8 +727,9 @@ fun main(args: Array<String>) {
             // The lock is let go by the shutdown, after the database is closed.
             fun quitApp() = exitApplication()
 
+            val trayAvailable = remember { canUseTray(fullscreen) }
             fun closeMainWindow() {
-                when (windowCloseAction(settingsRepo.keepPlayingInTray)) {
+                when (windowCloseAction(settingsRepo.keepPlayingInTray, trayAvailable)) {
                     // The window is made anew when it comes back: asks already answered must not be answered again.
                     WindowCloseAction.HIDE_TO_TRAY -> { mainVisible = false; whatsNewRequests = 0; fullPlayerRequests = 0 }
                     WindowCloseAction.QUIT -> quitApp()
@@ -737,7 +742,7 @@ fun main(args: Array<String>) {
                 appScope.launch { likeActions.toggleLike(song) }
             }
 
-            if (pageDrawn || !mainVisible) DesktopTray(
+            if (trayAvailable && (pageDrawn || !mainVisible)) DesktopTray(
                 state = playerState,
                 notifier = services.notifier,
                 liked = currentLiked,
@@ -776,6 +781,11 @@ fun main(args: Array<String>) {
                         ) { desktop.ui.theme.PrismWindowLocals {
                           // A moving page background holds still while the window is minimized (the phone's "hidden").
                           androidx.compose.runtime.CompositionLocalProvider(com.prism.music.ui.components.LocalHiddenByPlayer provides { windowState.isMinimized }) {
+                            var padConnected by remember { mutableStateOf(false) }
+                            DisposableEffect(window, gamepad) {
+                                val listener = gamepad?.listen(window) { padConnected = it }
+                                onDispose { listener?.close() }
+                            }
                             LaunchedEffect(window) {
                                 bringToFront = {
                                     mainVisible = true
@@ -900,6 +910,7 @@ fun main(args: Array<String>) {
                                 desktop.data.extras.LocalSongExtras provides songExtras, desktop.sing.LocalSing provides singParts, desktop.recognize.LocalRecognize provides recognize,
                                 desktop.canvas.LocalDesktopCanvas provides canvas, desktop.video.LocalMusicVideos provides musicVideos,
                                 desktop.ui.mix.LocalMixItYourself provides mixItYourself,
+                                desktop.ui.input.LocalGamepadConnected provides padConnected,
                             ) {
                             PrismDesktopShell(
                                 fullPlayerRequests = fullPlayerRequests,
@@ -965,6 +976,7 @@ fun main(args: Array<String>) {
                                         onPage = { onPage(it.key) },
                                         looks = lookStore,
                                         actions = desktop.ui.settings.SettingsActions(
+                                            trayAvailable = trayAvailable,
                                             openAbout = { navigator.navigate(desktop.ui.state.Route.About) },
                                             openSignIn = { navigator.navigate(desktop.ui.state.Route.SignIn) },
                                             signedIn = signedInAccount != null,
@@ -993,7 +1005,7 @@ fun main(args: Array<String>) {
                             }
                             // Read the window's place and size so the strips come and go as it's maximized and restored.
                             windowState.position; windowState.size
-                            ResizeGrips(window, maximizer.isMaximized(window.bounds), screenWatch)
+                            if (!fullscreen) ResizeGrips(window, maximizer.isMaximized(window.bounds), screenWatch)
                         } } }
                     }
 
@@ -1030,6 +1042,7 @@ fun main(args: Array<String>) {
         }
     } finally {
         shutdown.run()
+        gamepad?.close()
     }
     // After a restore was staged: the new Prism starts once this one let go of its lock.
     Relaunch.runIfAsked()

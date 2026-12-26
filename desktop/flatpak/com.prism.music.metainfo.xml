@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.prism.music</id>
+  <name>Prism</name>
+  <summary>Listen to YouTube Music and your local library</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.yigder">
+    <name>Yigder</name>
+  </developer>
+  <description>
+    <p>Browse albums and playlists, follow synced lyrics, and save songs for offline listening. Use Prism Connect to pair with your phone over your home network.</p>
+    <p>Prism is an independent, unofficial client for YouTube Music.</p>
+  </description>
+  <launchable type="desktop-id">com.prism.music.desktop</launchable>
+  <url type="homepage">https://github.com/Yigder/Prism</url>
+  <supports>
+    <control>gamepad</control>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+</component>

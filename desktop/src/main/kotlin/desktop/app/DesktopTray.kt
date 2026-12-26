@@ -7,6 +7,11 @@ import desktop.player.PlayerState
 import desktop.ui.about.AboutStrings
 import java.awt.SystemTray
 
+// Gamescope advertises a tray to AWT but never embeds its icon. Compose's Tray then throws
+// during startup, before the main window can appear. Keep fullscreen launches independent of it.
+internal fun canUseTray(fullscreen: Boolean, supported: () -> Boolean = SystemTray::isSupported): Boolean =
+    !fullscreen && runCatching(supported).getOrDefault(false)
+
 @Composable
 fun ApplicationScope.DesktopTray(
     state: PlayerState,
@@ -21,7 +26,6 @@ fun ApplicationScope.DesktopTray(
     onOpenAbout: () -> Unit,
     onQuit: () -> Unit,
 ) {
-    if (!runCatching { SystemTray.isSupported() }.getOrDefault(false)) return
     val icon = AppIcon.painter
     val header = state.current?.let { "${it.title} · ${it.artistText}" } ?: "Prism"
     val hasTrack = state.current != null

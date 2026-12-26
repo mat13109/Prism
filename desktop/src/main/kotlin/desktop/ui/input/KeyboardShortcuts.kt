@@ -73,6 +73,9 @@ fun handleDesktopKey(
     if (!isCtrl && !isAlt && !isShift) {
         return when (key) {
             Key.Escape -> actions.onEscape()
+            Key.F7 -> { actions.onSeekBy(-SEEK_STEP_MS); true }
+            Key.F8 -> { actions.onTogglePlay(); true }
+            Key.F9 -> { actions.onSeekBy(SEEK_STEP_MS); true }
             Key.Spacebar -> {
                 if (isTextFieldFocused) false else { actions.onTogglePlay(); true }
             }

@@ -1,7 +1,7 @@
 ONNX Runtime
 Copyright (c) Microsoft Corporation
 
-Prism for Windows carries ONNX Runtime (its Java bridge and its Windows x64 library), which Sing runs on.
+Prism Desktop carries ONNX Runtime (its Java bridge and the native x64 library), which Sing runs on.
 
 MIT License:
 

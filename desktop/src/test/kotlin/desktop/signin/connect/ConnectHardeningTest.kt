@@ -22,7 +22,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -53,7 +52,6 @@ class ConnectHardeningTest {
     private val loopback: InetAddress = InetAddress.getLoopbackAddress()
 
     @Before fun setUp() {
-        assumeTrue("DPAPI is Windows only", System.getProperty("os.name").startsWith("Windows"))
         dir = tmp.newFolder("data")
         settings = TestSettings.fresh()
         store = SignInStore(settings, dir)

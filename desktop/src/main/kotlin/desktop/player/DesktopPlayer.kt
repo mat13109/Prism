@@ -1094,7 +1094,7 @@ class DesktopPlayer(
     /** Asks YouTube's loudness figure for [key]'s song when leveling needs one; it's put on while the song is still starting. */
     private fun askLoudness(key: Long) {
         val song = keySong[key] ?: return
-        if (!applied.normalize || song.isLive || song.id.isBlank() || loudness.measured(song.id) != null || loudness.youtube(song.id) != null) return
+        if (!applied.normalize || song.isLocal || song.isLive || song.id.isBlank() || loudness.measured(song.id) != null || loudness.youtube(song.id) != null) return
         extras.execute {
             val db = runCatching { youtubeLoudness(song) }.getOrNull() ?: return@execute
             loudness.putYouTube(song.id, db)

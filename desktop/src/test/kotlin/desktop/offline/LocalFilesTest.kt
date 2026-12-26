@@ -91,6 +91,10 @@ class LocalFilesTest {
 
     private val windows = System.getProperty("os.name").orEmpty().startsWith("Windows")
 
+    @Test fun localIdsRespectPlatformPathCase() {
+        assertEquals(windows, LocalLibrary.idOf("Tune.mp3") == LocalLibrary.idOf("tune.mp3"))
+    }
+
     @Test fun aFolderThatLoopsBackIsReadOnce() {
         org.junit.Assume.assumeTrue("junctions are Windows'", windows)
         val music = tmp.newFolder("looped")

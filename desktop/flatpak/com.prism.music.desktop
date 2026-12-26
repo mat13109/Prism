@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Prism
+GenericName=Music Player
+Comment=Play music from YouTube Music and your local library
+Exec=Prism %U
+Icon=com.prism.music
+Terminal=false
+Categories=AudioVideo;Audio;Music;Player;
+MimeType=x-scheme-handler/prism;audio/mpeg;audio/flac;audio/mp4;audio/aac;audio/ogg;audio/opus;audio/x-wav;audio/webm;

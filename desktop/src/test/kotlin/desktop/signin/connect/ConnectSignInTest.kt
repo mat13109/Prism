@@ -23,7 +23,6 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -48,7 +47,6 @@ class ConnectSignInTest {
     private var port = 0
 
     @Before fun setUp() {
-        assumeTrue("DPAPI is Windows only", System.getProperty("os.name").startsWith("Windows"))
         dir = tmp.newFolder("data")
         settings = TestSettings.fresh()
         store = SignInStore(settings, dir)

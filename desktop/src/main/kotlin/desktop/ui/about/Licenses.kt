@@ -37,7 +37,7 @@ object Licenses {
         Library("Javet", "Sam Cao", "Apache-2.0", listOf("apache-2.0"), "https://github.com/caoccao/Javet",
             listOf("com.caoccao.javet:javet")),
         Library("V8 (inside Javet)", "The V8 project authors", "BSD-3-Clause", listOf("v8"), "https://v8.dev",
-            listOf("com.caoccao.javet:javet-v8-windows-x86_64")),
+            listOf("com.caoccao.javet:javet-v8-windows-x86_64", "com.caoccao.javet:javet-v8-linux-x86_64")),
         Library("Concentus (Opus decoder)", "Logan Stromberg, the Opus authors", "BSD-3-Clause", listOf("concentus"),
             "https://github.com/lostromb/concentus", listOf("io.github.jaredmdobson:concentus")),
         // The POM says Apache-2.0; the decoder it was forked from (JAAD by in-somnia) was given to the public domain.
@@ -46,7 +46,7 @@ object Licenses {
         Library("JLayer (MP3 decoder)", "JavaZoom", "LGPL-2.1", listOf("lgpl-2.1"),
             "http://www.javazoom.net/javalayer/javalayer.html", listOf("javazoom:jlayer")),
         // desktop/picture (F2): music videos, Canvas and live stations. FFmpeg's LGPL build (--enable-version3, no
-        // --enable-gpl, no --enable-nonfree), Windows x64 only; the presets' Java side is Apache-2.0.
+        // --enable-gpl, no --enable-nonfree), host x64 only; the presets' Java side is Apache-2.0.
         Library("FFmpeg (video, Canvas, live stations)", "The FFmpeg developers", "LGPL-3.0-or-later",
             listOf("lgpl-3.0", "gpl-3.0", "apache-2.0"), "https://ffmpeg.org", listOf("org.bytedeco:ffmpeg")),
         Library(
@@ -69,13 +69,14 @@ object Licenses {
         // Dual licensed; Prism uses it under Apache-2.0.
         Library("Java Native Access (JNA)", "Timothy Wall, Matthias Bläsing and others", "Apache-2.0 (or LGPL-2.1)",
             listOf("jna", "apache-2.0"), "https://github.com/java-native-access/jna", listOf("net.java.dev.jna")),
+        Library("SDL 3 (Linux gamepads)", "Sam Lantinga and contributors", "zlib", listOf("sdl3"), "https://libsdl.org"),
         // The sign-in page's pairing QR code; the same library and version as on the phone.
         Library("ZXing (QR codes)", "The ZXing authors", "Apache-2.0", listOf("apache-2.0"), "https://github.com/zxing/zxing",
             listOf("com.google.zxing")),
         Library("OkHttp, Okio", "Square", "Apache-2.0", listOf("apache-2.0"), "https://square.github.io/okhttp",
             listOf("com.squareup.okhttp3", "com.squareup.okio")),
-        // desktop/sing (B44): Sing's engine (only its Windows x64 library, carried in the app) and its downloaded model.
-        Library("ONNX Runtime (Sing's engine)", "Microsoft", "MIT", listOf("onnxruntime-windows"), "https://github.com/microsoft/onnxruntime"),
+        // desktop/sing (B44): Sing's engine (only its host x64 library, carried in the app) and its downloaded model.
+        Library("ONNX Runtime (Sing's engine)", "Microsoft", "MIT", listOf("onnxruntime-desktop"), "https://github.com/microsoft/onnxruntime"),
         Library("Spleeter, 2-stem model (Sing; downloaded on first use)", "Deezer; ONNX conversion by sherpa-onnx", "MIT", listOf("spleeter"),
             "https://github.com/deezer/spleeter"),
         Library("Kotlin, kotlinx coroutines, serialization, datetime, atomicfu", "JetBrains", "Apache-2.0",

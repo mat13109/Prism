@@ -7,7 +7,7 @@ import kotlin.math.abs
  * Desktop strings: reads the phone's `values[-*]/strings.xml` (English + 31 translations, copied read-only at build time)
  * alongside the desktop's own `values[-*]/desktop_strings.xml` (`d_`-prefixed ids).
  *
- * Picks the language from `-Dprism.lang` (override for tests/checks) or Windows' user UI language
+ * Picks the language from `-Dprism.lang` (override for tests/checks) or the system UI language
  * (`Locale.getDefault(Locale.Category.DISPLAY)`), loading only the active language lazily and falling back to English
  * when a key is missing or the language isn't supported.
  */
@@ -159,6 +159,17 @@ object Strings {
         val plurals = LinkedHashMap<String, Map<String, String>>()
         readXml("/$folder/strings.xml")?.let { parseXml(it, strings, plurals) }
         readXml("/$folder/desktop_strings.xml")?.let { parseXml(it, strings, plurals) }
+        if (System.getProperty("os.name") == "Linux") {
+            // Keep the translations, but use the shared, platform-neutral instructions for permissions and pairing.
+            strings.replaceAll { name, text ->
+                when (name) {
+                    "d_sync_firewall" -> strings["tour_sync_point_1"] ?: text
+                    "d_find_devices_info" -> strings["speakers_tvs_and_receivers"] ?: text
+                    "d_mic_blocked", "d_mic_silent" -> strings["the_microphone_isn_t_available"] ?: text
+                    else -> if (name.startsWith("d_")) text.replace("Windows", "Linux") else text
+                }
+            }
+        }
         return Bundle(key, folder, locale, strings, plurals)
     }
 

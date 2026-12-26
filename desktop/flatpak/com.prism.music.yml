@@ -1,0 +1,35 @@
+app-id: com.prism.music
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+command: Prism
+finish-args:
+  # JDK 17 AWT uses X11, including under XWayland and Gamescope.
+  - --socket=x11
+  - --share=ipc
+  - --device=dri
+  - --socket=pulseaudio
+  - --share=network
+  - --device=input
+  - --filesystem=xdg-music:ro
+modules:
+  - name: prism
+    buildsystem: simple
+    only-arches: [x86_64]
+    build-commands:
+      - cp -a image/bin image/lib /app/
+      - install -Dm644 image/lib/Prism.png /app/share/icons/hicolor/512x512/apps/com.prism.music.png
+      - install -Dm644 com.prism.music.desktop /app/share/applications/com.prism.music.desktop
+      - install -Dm644 com.prism.music.metainfo.xml /app/share/metainfo/com.prism.music.metainfo.xml
+      - install -Dm644 LICENSE /app/share/licenses/com.prism.music/LICENSE
+    sources:
+      # Gradle resolves Maven dependencies and builds the application image before the offline Flatpak stage.
+      - type: dir
+        path: ../build/compose/binaries/main/app/Prism
+        dest: image
+      - type: file
+        path: com.prism.music.desktop
+      - type: file
+        path: com.prism.music.metainfo.xml
+      - type: file
+        path: ../../LICENSE

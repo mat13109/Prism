@@ -23,11 +23,16 @@ class ShippedFfmpegCheck {
     @Test
     fun theShippedPartsLoadAndDecode() {
         if (shipped) {
-            val dir = "org/bytedeco/ffmpeg/windows-x86_64/"
-            for (gone in listOf("ffmpeg.exe", "ffprobe.exe", "avfilter-11.dll", "avdevice-62.dll", "jniavfilter.dll", "jniavdevice.dll")) {
+            val platform = org.bytedeco.javacpp.Loader.getPlatform()
+            val dir = "org/bytedeco/ffmpeg/$platform/"
+            val linux = platform.startsWith("linux-")
+            fun lib(name: String, version: Int) = if (linux) "lib$name.so.$version" else "$name-$version.dll"
+            val exe = if (linux) "" else ".exe"
+            for (gone in listOf("ffmpeg$exe", "ffprobe$exe", lib("avfilter", 11), lib("avdevice", 62),
+                System.mapLibraryName("jniavfilter"), System.mapLibraryName("jniavdevice"))) {
                 assertNull("$gone is left out", javaClass.classLoader.getResource(dir + gone))
             }
-            for (kept in listOf("avcodec-62.dll", "avformat-62.dll", "avutil-60.dll", "swscale-9.dll", "swresample-6.dll")) {
+            for (kept in listOf(lib("avcodec", 62), lib("avformat", 62), lib("avutil", 60), lib("swscale", 9), lib("swresample", 6))) {
                 assertNotNull("$kept ships", javaClass.classLoader.getResource(dir + kept))
             }
         }

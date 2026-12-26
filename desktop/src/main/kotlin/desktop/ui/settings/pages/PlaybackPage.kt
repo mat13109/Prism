@@ -246,12 +246,13 @@ object PlaybackPage : PageSpec {
                     tr(R.string.sleep_timer_fades_out), s.sound.sleepFadeSeconds.toFloat(), 0f..60f, { fade(it.roundToInt()) }, steps = 11,
                     info = tr(R.string.the_music_fades_out_over_the), changed = s.sound.sleepFadeSeconds != d.sound.sleepFadeSeconds,
                 ) { prefs.setSleepFade(it.roundToInt()) }
-                // The desktop's own key (desktop.data.DesktopSettings.keepPlayingInTray), not the phone's swipe-away one.
-                val raw by prefs.prefsNow.collectAsState()
-                val inTray = raw[desktop.data.DesktopSettings.keepPlayingInTray] == true
-                SwitchRow(
-                    DesktopWords.CLOSE_BUTTON, inTray, info = DesktopWords.CLOSE_BUTTON_INFO, changed = inTray,
-                ) { prefs.setKeepPlayingInTray(it) }
+                if (ctx.actions.trayAvailable) {
+                    val raw by prefs.prefsNow.collectAsState()
+                    val inTray = raw[desktop.data.DesktopSettings.keepPlayingInTray] == true
+                    SwitchRow(
+                        DesktopWords.CLOSE_BUTTON, inTray, info = DesktopWords.CLOSE_BUTTON_INFO, changed = inTray,
+                    ) { prefs.setKeepPlayingInTray(it) }
+                }
                 SwitchRow(
                     DesktopWords.PAUSE_ON_MUTE, s.behavior.pauseOnMute, changed = s.behavior.pauseOnMute != d.behavior.pauseOnMute,
                 ) { prefs.setPauseOnMute(it) }

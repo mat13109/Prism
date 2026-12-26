@@ -7,7 +7,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -37,7 +36,6 @@ class SignInStoreTest {
     private lateinit var settings: SettingsRepository
 
     @Before fun setUp() {
-        assumeTrue("DPAPI is Windows only", System.getProperty("os.name").startsWith("Windows"))
         dir = tmp.newFolder("data")
         settings = TestSettings.fresh()
     }
@@ -92,11 +90,11 @@ class SignInStoreTest {
         refused(good.copyOf(good.size - 7), "a cut-off file")
         refused(good.copyOf().also { it[it.size / 2] = (it[it.size / 2].toInt() xor 0x55).toByte() }, "an altered file")
         refused("XXXX".toByteArray() + good.copyOfRange(4, good.size), "another file's header")
-        // Sealed by this user, but for another purpose (another Prism file): DPAPI's entropy doesn't match.
-        refused("PRSI".toByteArray() + byteArrayOf(1) + Dpapi("connect-pairings").protect("{\"cookie\":\"SAPISID=x\"}".toByteArray()), "a blob sealed for another file")
+        // Sealed by this user, but for another purpose (another Prism file).
+        refused("PRSI".toByteArray() + byteArrayOf(1) + desktopProtector("connect-pairings").protect("{\"cookie\":\"SAPISID=x\"}".toByteArray()), "a blob sealed for another file")
         // Opens, but isn't a sign-in.
-        refused("PRSI".toByteArray() + byteArrayOf(1) + Dpapi("sign-in").protect("{\"cookie\":\"\"}".toByteArray()), "a sign-in without a cookie")
-        refused("PRSI".toByteArray() + byteArrayOf(1) + Dpapi("sign-in").protect("not json".toByteArray()), "not JSON")
+        refused("PRSI".toByteArray() + byteArrayOf(1) + desktopProtector("sign-in").protect("{\"cookie\":\"\"}".toByteArray()), "a sign-in without a cookie")
+        refused("PRSI".toByteArray() + byteArrayOf(1) + desktopProtector("sign-in").protect("not json".toByteArray()), "not JSON")
     }
 
     @Test fun signOutLeavesNothingBehind() {
@@ -131,7 +129,7 @@ class SignInStoreTest {
         // Only the sign-in keys are read; the rest of a phone's settings never comes along.
         val r = s.signInFrom(FakeSignIn.plain + ("discord_token" to "x") + ("lastfm_session" to "y") + ("account_avatar" to "http://plain.example/a.png") + ("auth_user" to "seven"))
         assertTrue(r is SignInResult.Done)
-        val kept = String(Dpapi("sign-in").unprotect(s.file.readBytes().copyOfRange(5, s.file.readBytes().size))!!)
+        val kept = String(desktopProtector("sign-in").unprotect(s.file.readBytes().copyOfRange(5, s.file.readBytes().size))!!)
         assertFalse(kept.contains("discord") || kept.contains("lastfm"))
         assertEquals("", s.account.value?.avatar) // only https pictures
         assertEquals(0, settings.current.authUser)

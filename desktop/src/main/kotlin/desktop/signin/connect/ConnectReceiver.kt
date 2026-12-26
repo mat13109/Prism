@@ -105,7 +105,16 @@ class ConnectReceiver(
     private val allowLoopback: Boolean = false,
     /** Listening stopped on its own (the network went away under it): why, in words for the page. */
     private val onFailed: (String) -> Unit = {},
-    private val openServer: (port: Int, bind: InetAddress?) -> ServerSocket = { p, b -> ServerSocket(p, 50, b) },
+    private val openServer: (port: Int, bind: InetAddress?) -> ServerSocket = { p, b ->
+        try {
+            ServerSocket(p, 50, b)
+        } catch (e: java.net.BindException) {
+            // Linux can release the previous listener only after its blocked accept() wakes up.
+            if (System.getProperty("os.name") != "Linux" || p == 0) throw e
+            Thread.sleep(20)
+            ServerSocket(p, 50, b)
+        }
+    },
     private val acceptRetryMs: Long = 200,
     /** A phone's sign-in was kept and its link asked for sync: sync's setup marks the pairing (only that, for now). */
     private val onPeer: (PeerDone) -> Unit = {},

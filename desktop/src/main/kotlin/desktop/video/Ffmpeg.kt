@@ -23,7 +23,7 @@ import java.io.File
 /**
  * FFmpeg on the desktop (F2: music videos, Canvas and live stations), through bytedeco's JavaCPP presets (Apache-2.0).
  * The build is FFmpeg's LGPL one (`--enable-version3`, no `--enable-gpl`, no `--enable-nonfree`: LGPL-3.0-or-later, so
- * fine beside Prism's GPL-3.0-or-later); only the Windows x64 natives ship. [FfmpegLicenseTest] holds that.
+ * fine beside Prism's GPL-3.0-or-later); only the host x64 natives ship. [FfmpegLicenseTest] holds that.
  *
  * Its libraries are unpacked once into the data folder (`natives`), not the user's home, the first time a picture or a
  * live station needs them; until then Prism never loads them (a song plays on the pure-Java decoders as before).

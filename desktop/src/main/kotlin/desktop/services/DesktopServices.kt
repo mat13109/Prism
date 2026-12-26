@@ -4,7 +4,7 @@ import com.prism.music.data.lastfm.LastFm
 import com.prism.music.data.model.Song
 import com.prism.music.data.prefs.AppSettings
 import desktop.player.PlayerController
-import desktop.signin.Dpapi
+import desktop.signin.desktopProtector
 import desktop.signin.Protector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -49,7 +49,7 @@ class DesktopServices(
             scope: CoroutineScope,
             settings: () -> AppSettings,
             keys: Pair<String, String> = desktop.app.BuildInfo.LASTFM_KEY to desktop.app.BuildInfo.LASTFM_SECRET,
-            protector: (String) -> Protector = { Dpapi(it) },
+            protector: (String) -> Protector = ::desktopProtector,
             pipes: IpcPipeOpener = WindowsDiscordPipes,
             openBrowser: (String) -> Boolean = ::browse,
         ): DesktopServices {

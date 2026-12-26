@@ -23,7 +23,7 @@ import org.junit.Test
 class DesktopWordingOverrideUiTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun showPage(start: SettingsPage) {
+    private fun showPage(start: SettingsPage, actions: SettingsActions = SettingsActions()) {
         val repo = TestSettings.fresh()
         val looks = LookStore(
             android.content.FilePrefsContext(TestSettings.newDir()),
@@ -34,7 +34,7 @@ class DesktopWordingOverrideUiTest {
             val s by repo.flow.collectAsState()
             var page by androidx.compose.runtime.remember { mutableStateOf(start) }
             PrismDesktopTheme(settings = s) {
-                SettingsScreen(prefs = repo, page = page, onPage = { page = it }, looks = looks)
+                SettingsScreen(prefs = repo, page = page, onPage = { page = it }, looks = looks, actions = actions)
             }
         }
         rule.waitForIdle()
@@ -73,6 +73,15 @@ class DesktopWordingOverrideUiTest {
             showPage(SettingsPage.PLAYBACK)
             rule.onNodeWithText("Keep playing in the tray").performScrollTo().assertIsDisplayed()
             rule.onNodeWithText("Clicking a song in a list").performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun playbackPageOmitsTheTraySwitchWhenTheTrayIsUnavailable() {
+        Strings.withLanguage("en") {
+            showPage(SettingsPage.PLAYBACK, SettingsActions(trayAvailable = false))
+            rule.onNodeWithText("Clicking a song in a list").performScrollTo().assertIsDisplayed()
+            rule.onNodeWithText("Keep playing in the tray").assertDoesNotExist()
         }
     }
 }

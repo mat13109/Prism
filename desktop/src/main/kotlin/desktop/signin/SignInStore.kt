@@ -126,14 +126,14 @@ sealed interface SignInResult {
 }
 
 /**
- * The computer's YouTube Music sign-in: kept sealed with Windows' per-user protection ([Protector], DPAPI) in
+ * The computer's YouTube Music sign-in: kept sealed with [desktopProtector] in
  * `sign-in.bin` in the data folder, and put into [settings] so the shared InnerTube code makes signed-in requests.
  * [account] is what the UI shows. Sign out wipes the file and the values.
  */
 class SignInStore(
     private val settings: SettingsRepository,
-    dataDir: File = SignInPaths.dataDir(),
-    protector: Protector = Dpapi("sign-in"),
+    dataDir: File = desktop.data.DesktopPaths.dataDir,
+    protector: Protector = desktopProtector("sign-in"),
 ) {
     private val sealed = SealedFile(File(dataDir, FILE), MAGIC, protector)
     private val _account = MutableStateFlow<Account?>(null)
